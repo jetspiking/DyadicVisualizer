@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <PlatformTarget>x64</PlatformTarget>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <TieredPGO>true</TieredPGO>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+    <RootNamespace>Bitwave</RootNamespace>
+    <AssemblyName>DyadicVisualizer</AssemblyName>
+    <AssemblyTitle>Dyadic Visualizer</AssemblyTitle>
+    <Product>Dyadic Visualizer</Product>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Skia" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
+    <PackageReference Include="NAudio.Core" Version="2.3.0" />
+    <PackageReference Include="NAudio.Wasapi" Version="2.3.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Visual\Stage.sksl" LogicalName="Stage.sksl" />
+    <EmbeddedResource Include="Visual\Set.sksl" LogicalName="Set.sksl" />
+    <EmbeddedResource Include="Visual\Map.sksl" LogicalName="Map.sksl" />
+    <EmbeddedResource Include="Visual\Julia.sksl" LogicalName="Julia.sksl" />
+    <EmbeddedResource Include="Visual\Inner.sksl" LogicalName="Inner.sksl" />
+    <EmbeddedResource Include="Visual\Formula.sksl" LogicalName="Formula.sksl" />
+    <EmbeddedResource Include="Visual\MapOf.sksl" LogicalName="MapOf.sksl" />
+    <EmbeddedResource Include="Visual\JuliaOf.sksl" LogicalName="JuliaOf.sksl" />
+    <EmbeddedResource Include="Visual\InnerOf.sksl" LogicalName="InnerOf.sksl" />
+  </ItemGroup>
+</Project>

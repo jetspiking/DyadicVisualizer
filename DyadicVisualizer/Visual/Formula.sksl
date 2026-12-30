@@ -1,0 +1,73 @@
+// What the pictures of any formula need. Numbers of two parts are multiplied as a matrix with a vector.
+const float2 flip = float2(-1.0, 1.0);
+
+float2 over(float2 a, float2 b) {
+    return float2(a.x * b.x + a.y * b.y, a.y * b.x - a.x * b.y) / max(dot(b, b), 1e-30);
+}
+
+// The size of one number next to that of another. Both can be so large that their squares do not fit.
+float ratio(float2 a, float2 b) {
+    float fit = max(max(abs(a.x), abs(a.y)), 1.0);
+    return length(a / fit) / max(length(b / fit), 1e-20);
+}
+
+float2 rootOf(float2 a) {
+    float size = length(a);
+    return float2(sqrt(max(0.5 * (size + a.x), 0.0)), (a.y < 0.0 ? -1.0 : 1.0) * sqrt(max(0.5 * (size - a.x), 0.0)));
+}
+
+float2 expOf(float2 a) {
+    return exp(a.x) * float2(cos(a.y), sin(a.y));
+}
+
+float2 logOf(float2 a) {
+    return float2(0.5 * log(max(dot(a, a), 1e-30)), atan(a.y, a.x));
+}
+
+float2 sinOf(float2 a) {
+    float2 grow = float2(exp(a.y), exp(-a.y)) * 0.5;
+    float small = abs(a.y) < 0.01 ? a.y : grow.x - grow.y;
+    return float2(sin(a.x) * (grow.x + grow.y), cos(a.x) * small);
+}
+
+float2 cosOf(float2 a) {
+    float2 grow = float2(exp(a.y), exp(-a.y)) * 0.5;
+    float small = abs(a.y) < 0.01 ? a.y : grow.x - grow.y;
+    return float2(cos(a.x) * (grow.x + grow.y), -sin(a.x) * small);
+}
+
+// How far the same act is for a number that is d away. A small d gives a small answer without losing digits.
+float2 expApart(float2 value, float2 d) {
+    float half1 = sin(0.5 * d.y);
+    float grow = abs(d.x) < 0.01 ? -d.x + 0.5 * d.x * d.x : exp(-d.x) - 1.0;
+    float2 back = float2(grow * cos(d.y) - 2.0 * half1 * half1, -(grow + 1.0) * sin(d.y));
+    return float2x2(-value, -value.yx * flip) * back;
+}
+
+float2 logApart(float2 a, float2 d) {
+    float2 part = over(d, a);
+    return dot(part, part) > 0.01 ? logOf(a) - logOf(a - d) : float2(-0.5 * log(1.0 - 2.0 * part.x + dot(part, part)), atan(part.y, 1.0 - part.x));
+}
+
+float2 sinApart(float2 a, float2 d) {
+    float2 between = cosOf(a - 0.5 * d);
+    return 2.0 * (float2x2(between, between.yx * flip) * sinOf(0.5 * d));
+}
+
+float2 cosApart(float2 a, float2 d) {
+    float2 between = sinOf(a - 0.5 * d);
+    return -2.0 * (float2x2(between, between.yx * flip) * sinOf(0.5 * d));
+}
+
+// How light a tile is. After one step the direction is this many times as large, so there are as many digits, from light
+// for 0 to dark for the highest.
+float toneOf(float2 z, float degree, float turned) {
+    const float Soft = 0.019;
+    float at = fract((atan(z.y, z.x) + turned) / 6.2831853) * degree;
+    float digit = min(floor(at), degree - 1.0);
+    float part = at - digit;
+    float before = digit < 0.5 ? degree - 1.0 : digit - 1.0;
+    float after = digit > degree - 1.5 ? 0.0 : digit + 1.0;
+    digit = part < 0.5 ? mix(before, digit, smoothstep(-Soft, Soft, part)) : mix(digit, after, smoothstep(1.0 - Soft, 1.0 + Soft, part));
+    return 1.0 - digit / (degree - 1.0);
+}

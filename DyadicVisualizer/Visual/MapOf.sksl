@@ -1,0 +1,143 @@
+// The set of any formula, the same way as Map.sksl does it for z^2 + c. What is between @ signs is filled in for each
+// formula. uOrbit holds the exact orbit of one place from the critical point on, and d is how far the orbit of a pixel is
+// from it. In a copy of the set a whole round is w -> w to a power + c, with the power that the critical point folds with.
+uniform float2 uAway;
+uniform float2 uC;
+uniform float uSteps;
+uniform float uWhole;
+uniform float uRim;
+uniform float uSmall;
+uniform float uOwn;
+uniform float2 uCopyC;
+uniform float2 uIntoC;
+uniform float2 uOutOfW;
+uniform float2 uStart;
+uniform float4 uOrbit[Pairs];
+
+const int Rounds = 160;
+
+float2 power(float2 w) {
+    @power@
+}
+
+@functions@
+
+float3 around(float far, float tone, float4 own) {
+    float3 light = lit(far, tone, 7.0, 0.36, uRim);
+    return mix(light, own.rgb, own.a * (1.0 - smoothstep(0.6, 2.4, far)));
+}
+
+half4 edgeOr(float2 slope, float shrink, float4 own, float cover) {
+    // One pixel sideways would give a different orbit: this is the edge itself, not the inside.
+    if (length(slope) > (shrink < 1e-12 ? 1.0 : 0.25)) {
+        return finish(around(0.0, 0.5, own), cover);
+    }
+
+    return inside(cover);
+}
+
+half4 main(float2 p) {
+    float cover = coverOf(p, uAway.x + uAway.y > 0.0 ? dot(p, uAway) : length(p - uOrigin));
+    if (cover <= 0.0) {
+        return half4(0.0);
+    }
+
+    float2 e = placeOf(p);
+    float2 w = float2(0.0, 0.0);
+    float2 slope = w;
+    float shrink = 1.0;
+    float4 own = float4(0.0);
+    float2 k = uCopyC + float2x2(uIntoC, uIntoC.yx * flip) * e;
+    if (uOwn > 0.0 && dot(k, k) < Wide) {
+        float2 one = uIntoC * uUnit;
+        float2 next = k;
+        bool left = false;
+        w = k;
+        slope = one;
+        for (int i = 0; i < Rounds; i++) {
+            float2 bend = power(w);
+            next = float2x2(bend, bend.yx * flip) * w + k;
+            left = dot(next, next) > Wide;
+            shrink *= Fold * Fold * dot(bend, bend);
+            if (left || shrink < 1e-12 || dot(slope, slope) > 1e10) {
+                break;
+            }
+
+            slope = Fold * (float2x2(bend, bend.yx * flip) * slope) + one;
+            w = next;
+        }
+
+        if (left) {
+            float2 grow = slope;
+            next = w;
+            for (int i = 0; i < 5; i++) {
+                float2 bend = power(next);
+                grow = Fold * (float2x2(bend, bend.yx * flip) * grow) + one;
+                next = float2x2(bend, bend.yx * flip) * next + k;
+                if (dot(next, next) > Far) {
+                    break;
+                }
+            }
+
+            float far = log(dot(next, next)) * ratio(next, grow);
+            own.rgb = lit(far, toneOf(next, Fold, 0.0), 7.0, 0.36, 0.55 * uSmall) + White * 0.05;
+        } else {
+            own.rgb = lit(0.0, 0.5, 7.0, 0.36, 0.0) + White * 0.05;
+        }
+
+        // A round in one go is not exact. In a large copy it only gives the glow, and the threads stay as they are.
+        own.a = uOwn * (1.0 - smoothstep(Wide * 0.375, Wide, dot(k, k))) * mix(0.4, 1.0, uSmall);
+        if (uSmall < 1.0) {
+            w = float2(0.0, 0.0);
+            slope = w;
+        } else if (!left) {
+            return edgeOr(slope, shrink, own, cover);
+        } else {
+            float2x2 back = float2x2(uOutOfW, uOutOfW.yx * flip);
+            w = back * w;
+            slope = back * slope;
+        }
+
+        shrink = 1.0;
+    }
+
+    float2 c = uC + e;
+    float2 d = w;
+    float2 z = w;
+    @start@
+    @still@
+    for (int i = 0; i < Pairs; i++) {
+        float4 exact = uOrbit[i];
+        z = exact.xy + d;
+        if (dot(z, z) > Far) {
+            break;
+        }
+
+        {
+            @step@
+            slope = float2x2(@byZ@, @byZ@.yx * flip) * slope + @byC@ * uUnit;
+            shrink *= i == 0 ? 1.0 : dot(@byZ@, @byZ@);
+            d = @apart@;
+        }
+
+        z = exact.zw + d;
+        if (dot(z, z) > Far || dot(slope, slope) > 1e10 || shrink < 1e-12 || float(i) > uSteps) {
+            break;
+        }
+
+        {
+            @step@
+            slope = float2x2(@byZ@, @byZ@.yx * flip) * slope + @byC@ * uUnit;
+            shrink *= dot(@byZ@, @byZ@);
+            d = @apart@;
+        }
+    }
+
+    float size = dot(z, z);
+    if (!(size > Far)) {
+        return edgeOr(slope, shrink, own, cover);
+    }
+
+    float2 lead = @lead@;
+    return finish(around((log(size) + 2.0 * lead.y) * ratio(z, slope), toneOf(z, Degree, lead.x), own), cover);
+}

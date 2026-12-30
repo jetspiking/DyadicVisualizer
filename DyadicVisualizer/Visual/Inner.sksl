@@ -1,0 +1,101 @@
+// The set inside the bulb where the music is. Every point of a bulb has a settling number, 0 in the middle and of size 1 at
+// the edge. The place of a point follows from that number: u = n + b2 n^2 + b3 n^3 + ..., measured from the middle of the
+// bulb and in its own size. Here it is found the other way round. Then a whole set fits in the disc of those numbers, and
+// its own bulbs hold the next one.
+uniform float2 uAway;
+uniform float2 uInto;
+uniform float2 uShape[5];
+uniform float uShown;
+
+const int Sets = 5;
+const int Steps = 90;
+
+float2 times(float2 a, float2 b) {
+    return float2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
+}
+
+float2 over(float2 a, float2 b) {
+    return float2(a.x * b.x + a.y * b.y, a.y * b.x - a.x * b.y) / max(dot(b, b), 1e-12);
+}
+
+half4 main(float2 p) {
+    float cover = coverOf(p, uAway.x + uAway.y > 0.0 ? dot(p, uAway) : length(p - uOrigin)) * uShown;
+    if (cover <= 0.0) {
+        return half4(0.0);
+    }
+
+    float2 u = times(placeOf(p), uInto);
+    if (dot(u, u) > 6.0) {
+        return half4(0.0);
+    }
+
+    float2 n = u;
+    float2 bend = float2(1.0, 0.0);
+    for (int i = 0; i < 8; i++) {
+        float2 sum = float2(0.0, 0.0);
+        bend = float2(0.0, 0.0);
+        for (int k = 4; k >= 0; k--) {
+            bend = times(bend, n) + float(k + 2) * uShape[k];
+            sum = times(sum, n) + uShape[k];
+        }
+
+        bend = times(bend, n) + float2(1.0, 0.0);
+        sum = times(times(sum, n), n) + n;
+        n -= over(sum - u, bend);
+    }
+
+    // How much the settling number changes from one pixel to the next.
+    float size = length(n);
+    float pixel = uUnit * length(uInto) / max(length(bend), 0.02);
+    if (size >= 1.0) {
+        return half4(0.0);
+    }
+
+    cover *= smoothstep(1.0, 4.0, (1.0 - size) / pixel) * smoothstep(12.0, 30.0, 1.0 / pixel);
+    float3 light = float3(0.0);
+    for (int level = 0; level < Sets; level++) {
+        float wide = 1.0 / pixel;
+        if (wide < 5.0) {
+            break;
+        }
+
+        float2 c = float2(-0.7, 0.0) + 1.35 * n;
+        pixel *= 1.35;
+        float2 z = c;
+        float2 slope = float2(1.0, 0.0);
+        for (int i = 0; i < Steps; i++) {
+            if (dot(z, z) > 4096.0) {
+                break;
+            }
+
+            slope = 2.0 * times(z, slope) + float2(1.0, 0.0);
+            z = times(z, z) + c;
+        }
+
+        float far = dot(z, z) > 4096.0 ? log(dot(z, z)) * length(z) / length(slope) / pixel : 0.0;
+        float edge = smoothstep(1.0, 5.0, (1.0 - length(n)) * wide);
+        if (far > 0.0) {
+            light = outside(far, z.y / length(z), 3.5 * uHeight / wide, 0.30, 0.55) * edge;
+            break;
+        }
+
+        // The heart shape and the disc next to it. What is in a smaller bulb stays dark.
+        float2 root = float2(1.0, 0.0) - 4.0 * c;
+        float whole = length(root);
+        root = float2(sqrt(max(0.5 * (whole + root.x), 0.0)), (root.y < 0.0 ? -1.0 : 1.0) * sqrt(max(0.5 * (whole - root.x), 0.0)));
+        n = float2(1.0, 0.0) - root;
+        float grow = 2.0 / max(length(root), 0.02);
+        if (dot(n, n) >= 1.0) {
+            n = 4.0 * (c + float2(1.0, 0.0));
+            grow = 4.0;
+        }
+
+        if (dot(n, n) >= 1.0) {
+            break;
+        }
+
+        pixel *= grow;
+    }
+
+    return finish(light, cover);
+}

@@ -1,0 +1,151 @@
+// The Mandelbrot set. The map can be a billionth of the set across. Numbers here have only 24 bits, too few to tell
+// neighbours that close apart. So the exact orbit Z of one place c, from its first step on, comes from outside in
+// uOrbit, two steps in each. Every pixel follows how far its own orbit is from that one: d -> (2 Z + d) d + e, where e
+// is how far the pixel is from c.
+//
+// In a copy of the set an orbit needs many steps to come round once. But a whole round is again w -> w^2 + c, with w and
+// c measured in the size of the copy. That is why there are copies, and it saves counting all those steps: a pixel
+// first goes round and round, and only takes single steps from the round in which its orbit leaves the copy.
+//
+// Around a copy the threads are so thin that a pixel holds many of them. There the outside of the copy itself shows, with
+// its own binary digits, just like that of the whole set.
+//
+// Skia limits how long a shader may be with its loops written out. That is why the products are matrices: they are
+// shorter that way. Pairs, the number of steps in uOrbit divided by two, comes before this text. It is what the graphics
+// chip has room for.
+uniform float2 uAway;
+uniform float2 uC;
+uniform float uSteps;
+uniform float uWhole;
+uniform float uRim;
+uniform float uSmall;
+uniform float uOwn;
+uniform float2 uCopyC;
+uniform float2 uIntoC;
+uniform float2 uOutOfW;
+uniform float4 uOrbit[Pairs];
+
+const int Rounds = 160;
+
+// The light of a pixel at this distance from the nearest thread. Own is the light of the copy itself.
+float3 around(float far, float high, float4 own) {
+    float3 light = outside(far, high, 7.0, 0.36, uRim);
+    return mix(light, own.rgb, own.a * (1.0 - smoothstep(0.6, 2.4, far)));
+}
+
+half4 edgeOr(float2 slope, float shrink, float4 own, float cover) {
+    // One pixel sideways would give a different orbit: this is the edge itself, not the inside.
+    if (length(slope) > (shrink < 1e-12 ? 1.0 : 0.25)) {
+        return finish(around(0.0, 0.0, own), cover);
+    }
+
+    return inside(cover);
+}
+
+half4 main(float2 p) {
+    float cover = coverOf(p, uAway.x + uAway.y > 0.0 ? dot(p, uAway) : length(p - uOrigin));
+    if (cover <= 0.0) {
+        return half4(0.0);
+    }
+
+    // The two large parts of the set need no counting.
+    float2 e = placeOf(p);
+    if (uWhole > 0.5) {
+        float2 place = e + uC;
+        float a = place.x - 0.25;
+        float q = a * a + place.y * place.y;
+        if (q * (q + a) < 0.25 * place.y * place.y || (place.x + 1.0) * (place.x + 1.0) + place.y * place.y < 0.0625) {
+            return inside(cover);
+        }
+    }
+
+    // The slope is counted in pixels: how much z moves when the point moves one pixel. Shrink is what is left of a
+    // small push to the orbit, squared.
+    float2 flip = float2(-1.0, 1.0);
+    float2 w = float2(0.0, 0.0);
+    float2 slope = w;
+    float shrink = 1.0;
+    float4 own = float4(0.0);
+    float2 c = uCopyC + float2x2(uIntoC, uIntoC.yx * flip) * e;
+    if (uOwn > 0.0 && dot(c, c) < 8.0) {
+        float2 one = uIntoC * uUnit;
+        float2 next = c;
+        bool left = false;
+        w = c;
+        slope = one;
+        for (int i = 0; i < Rounds; i++) {
+            next = float2x2(w, w.yx * flip) * w + c;
+            left = dot(next, next) > 8.0;
+            shrink *= 4.0 * dot(w, w);
+            if (left || shrink < 1e-12 || dot(slope, slope) > 1e10) {
+                break;
+            }
+
+            slope = 2.0 * (float2x2(w, w.yx * flip) * slope) + one;
+            w = next;
+        }
+
+        if (left) {
+            float2 grow = slope;
+            next = w;
+            for (int i = 0; i < 5; i++) {
+                grow = 2.0 * (float2x2(next, next.yx * flip) * grow) + one;
+                next = float2x2(next, next.yx * flip) * next + c;
+                if (dot(next, next) > 65536.0) {
+                    break;
+                }
+            }
+
+            float far = log(dot(next, next)) * length(next) / max(length(grow), 1e-20);
+            own.rgb = outside(far, next.y / length(next), 7.0, 0.36, 0.55 * uSmall) + White * 0.05;
+        } else {
+            own.rgb = outside(0.0, 0.0, 7.0, 0.36, 0.0) + White * 0.05;
+        }
+
+        // A round in one go is not exact. In a large copy it only gives the glow, and the threads stay as they are.
+        own.a = uOwn * (1.0 - smoothstep(3.0, 8.0, dot(c, c))) * mix(0.4, 1.0, uSmall);
+        if (uSmall < 1.0) {
+            w = float2(0.0, 0.0);
+            slope = w;
+        } else if (!left) {
+            return edgeOr(slope, shrink, own, cover);
+        } else {
+            float2x2 back = float2x2(uOutOfW, uOutOfW.yx * flip);
+            w = back * w;
+            slope = back * slope;
+        }
+
+        shrink = 1.0;
+    }
+
+    float2 one = float2(uUnit, 0.0);
+    float2 d = float2x2(w, w.yx * flip) * w + e;
+    slope = 2.0 * (float2x2(w, w.yx * flip) * slope) + one;
+    float2 y = one;
+    float2 z = one;
+    for (int i = 0; i < Pairs; i++) {
+        float4 exact = uOrbit[i];
+        y = exact.xy + d;
+        slope = 2.0 * (float2x2(y, y.yx * flip) * slope) + one;
+        float2 sum = exact.xy + y;
+        d = float2x2(sum, sum.yx * flip) * d + e;
+        z = exact.zw + d;
+        shrink *= 16.0 * dot(y, y) * dot(z, z);
+        if (dot(z, z) > 65536.0 || dot(slope, slope) > 1e10 || shrink < 1e-12 || float(i) > uSteps) {
+            break;
+        }
+
+        slope = 2.0 * (float2x2(z, z.yx * flip) * slope) + one;
+        sum = exact.zw + z;
+        d = float2x2(sum, sum.yx * flip) * d + e;
+    }
+
+    float size = dot(z, z);
+    if (size <= 65536.0) {
+        return edgeOr(slope, shrink, own, cover);
+    }
+
+    // The digit belongs to the first step that is far out. When that was the one before, the size has been squared since.
+    float2 first = size > 4294967296.0 ? y : z;
+    return finish(around(log(size) * length(z) / max(length(slope), 1e-20), first.y / length(first), own), cover);
+}

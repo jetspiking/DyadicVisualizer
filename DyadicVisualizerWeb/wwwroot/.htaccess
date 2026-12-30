@@ -1,0 +1,4 @@
+# The site works without this file. It only makes sure that visitors get a new version right after an upload.
+<IfModule mod_headers.c>
+  Header set Cache-Control "no-cache"
+</IfModule>

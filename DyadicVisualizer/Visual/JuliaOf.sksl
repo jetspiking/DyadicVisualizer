@@ -1,0 +1,60 @@
+// The Julia set of any formula, for one c, the same way as Julia.sksl does it for z^2 + c.
+uniform float2 uC;
+uniform float uLine;
+uniform float4 uVoices[8];
+uniform float2 uRing;
+
+const float3 Place = float3(0.28, 0.74, 0.54);
+
+const int Steps = 160;
+
+@functions@
+
+half4 main(float2 p) {
+    float cover = coverOf(p, length(p - uOrigin));
+    if (cover <= 0.0) {
+        return half4(0.0);
+    }
+
+    float2 c = uC;
+    float2 z = placeOf(p);
+    float2 slope = float2(uUnit, 0.0);
+    float level = -1.0;
+    @still@
+    for (int i = 0; i < Steps; i++) {
+        @step@
+        slope = float2x2(@byZ@, @byZ@.yx * flip) * slope;
+        z = @next@;
+        if (dot(z, z) > Far) {
+            level = float(i);
+            break;
+        }
+    }
+
+    if (level < 0.0) {
+        return inside(cover);
+    }
+
+    float2 lead = @lead@;
+    float growth = 0.5 * log(dot(z, z)) + lead.y;
+    float steep = 1.0 / max(ratio(z, slope), 1e-30);
+    float3 light = lit(2.0 * growth / steep, toneOf(z, Degree, lead.x), 5.0, 0.26, 0.24 * exp(-max(level - 18.0, 0.0) / 14.0));
+    if (level < 24.0) {
+        float stretched = pow(Degree, level + 1.0);
+        // Every hop drives the spots of one more ring of tiles out of the circle. What is within the ring is still in.
+        if (uRing.y > 0.0) {
+            float ahead = log2(growth / (uRing.x * stretched));
+            float gone = smoothstep(-0.02, 0.02, ahead);
+            light *= mix(1.0, mix(0.4, 1.0 + 3.6 * exp(-max(ahead, 0.0) * 1.3), gone), uRing.y);
+            float away = min(abs(growth - uRing.x * stretched) / (steep * uLine), 100.0);
+            light += Place * uRing.y * (1.1 * exp(-away * away * 0.7) + 0.22 * exp(-away * 0.16));
+        }
+
+        for (int v = 0; v < 8; v++) {
+            float away = min(abs(growth - uVoices[v].a * stretched) / (steep * uLine), 100.0);
+            light += uVoices[v].rgb * (1.5 * exp(-away * away * 0.9) + 0.30 * exp(-away * 0.22));
+        }
+    }
+
+    return finish(light, cover);
+}

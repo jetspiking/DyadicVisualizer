@@ -1,0 +1,108 @@
+// The set of any formula inside the bulb where the music is, the same way as Inner.sksl does it for z^2 + c. Its own
+// largest body holds the next one. The settling number there is what is left of a push at the point that stays put.
+uniform float2 uAway;
+uniform float2 uInto;
+uniform float2 uShape[5];
+uniform float uShown;
+
+const int Sets = 5;
+const int Steps = 90;
+
+float2 times(float2 a, float2 b) {
+    return float2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
+}
+
+@functions@
+
+half4 main(float2 p) {
+    float cover = coverOf(p, uAway.x + uAway.y > 0.0 ? dot(p, uAway) : length(p - uOrigin)) * uShown;
+    if (cover <= 0.0) {
+        return half4(0.0);
+    }
+
+    float2 u = times(placeOf(p), uInto);
+    if (dot(u, u) > 6.0) {
+        return half4(0.0);
+    }
+
+    float2 n = u;
+    float2 bend = float2(1.0, 0.0);
+    for (int i = 0; i < 8; i++) {
+        float2 sum = float2(0.0, 0.0);
+        bend = float2(0.0, 0.0);
+        for (int k = 4; k >= 0; k--) {
+            bend = times(bend, n) + float(k + 2) * uShape[k];
+            sum = times(sum, n) + uShape[k];
+        }
+
+        bend = times(bend, n) + float2(1.0, 0.0);
+        sum = times(times(sum, n), n) + n;
+        n -= over(sum - u, bend);
+    }
+
+    // How much the settling number changes from one pixel to the next.
+    float size = length(n);
+    float pixel = uUnit * length(uInto) / max(length(bend), 0.02);
+    if (size >= 1.0) {
+        return half4(0.0);
+    }
+
+    cover *= smoothstep(1.0, 4.0, (1.0 - size) / pixel) * smoothstep(12.0, 30.0, 1.0 / pixel);
+    float3 light = float3(0.0);
+    for (int level = 0; level < Sets; level++) {
+        float wide = 1.0 / pixel;
+        if (wide < 5.0) {
+            break;
+        }
+
+        float2 c = @middle@ + @reach@ * n;
+        pixel *= @reach@;
+        float2 z = @from@;
+        float2 slope = float2(0.0, 0.0);
+        @still@
+        for (int i = 0; i < Steps; i++) {
+            if (dot(z, z) > Far) {
+                break;
+            }
+
+            @step@
+            slope = float2x2(@byZ@, @byZ@.yx * flip) * slope + @byC@;
+            z = @next@;
+        }
+
+        float edge = smoothstep(1.0, 5.0, (1.0 - length(n)) * wide);
+        if (dot(z, z) > Far) {
+            float2 lead = @lead@;
+            float far = (log(dot(z, z)) + 2.0 * lead.y) * ratio(z, slope) / pixel;
+            light = lit(far, toneOf(z, Degree, lead.x), 3.5 * uHeight / wide, 0.30, 0.55) * edge;
+            break;
+        }
+
+        // The point that stays put. When a push there does not shrink, this is a smaller bulb, and that stays dark.
+        float2 left = float2(1.0, 0.0);
+        for (int i = 0; i < 5; i++) {
+            @step@
+            left = @byZ@;
+            z -= over(@next@ - z, left - float2(1.0, 0.0));
+        }
+
+        if (!(dot(left, left) < 1.0)) {
+            break;
+        }
+
+        float2 away = times(c - @heart@, @back@);
+        float whole = max(length(away), 1e-6);
+        @bent@
+        float2 near = away;
+        for (int i = 1; i < Leaves; i++) {
+            near = times(near, away);
+        }
+
+        float2 rest = over(left, near);
+        float turn = atan(rest.y, rest.x) / float(Leaves);
+        n = whole < 1e-3 || dot(near, near) < 1e-26 ? away : times(away, float2(cos(turn), sin(turn)) * pow(max(length(rest), 1e-6), 1.0 / float(Leaves)));
+        pixel *= length(n) / whole * length(@back@);
+    }
+
+    return finish(light, cover);
+}

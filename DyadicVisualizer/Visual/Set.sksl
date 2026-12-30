@@ -1,0 +1,47 @@
+// What the map and the Julia set have in common: where a pixel lies in the complex plane, and how the outside is lit.
+// The outside is tiled by the binary digits of the outside angle: ring n holds 2^n tiles, and a tile is light where
+// digit n is 0. Squaring moves the digits one place.
+uniform float2 uOrigin;
+uniform float2 uCentre;
+uniform float2 uTurn;
+uniform float uUnit;
+uniform float uHeight;
+uniform float uPulse;
+uniform float2 uFade;
+uniform float2 uBottom;
+
+const float3 Dark = float3(0.012, 0.011, 0.010);
+const float3 White = float3(1.00, 0.93, 0.82);
+
+float2 placeOf(float2 p) {
+    float2 offset = (p - uOrigin) * float2(uUnit, -uUnit);
+    return uCentre + float2(offset.x * uTurn.x + offset.y * uTurn.y, offset.y * uTurn.x - offset.x * uTurn.y);
+}
+
+float coverOf(float2 p, float across) {
+    return (1.0 - smoothstep(uFade.x, uFade.y, across)) * (1.0 - smoothstep(uBottom.x, uBottom.y, p.y));
+}
+
+half4 inside(float cover) {
+    return half4(half3(Dark * 0.7) * cover, cover);
+}
+
+// far is the distance to the set in pixels. A tile is about as wide as that. Where it is less than a pixel, the tiles
+// and the threads of the set become one even tone.
+float3 lit(float far, float tone, float narrow, float glow, float rim) {
+    float digit = mix(0.5, tone, smoothstep(0.6, 2.4, far));
+    float halo = exp(-far / uHeight * narrow);
+    float3 color = mix(float3(0.62, 0.13, 0.07), float3(1.00, 0.52, 0.18), clamp(halo * 1.5, 0.0, 1.0));
+    float3 light = color * mix(0.16, 1.0, digit) * (0.11 + glow * halo * halo);
+    return light + White * exp(-max(far - 0.5, 0.0) * 0.6) * 0.85 * rim * (1.0 + 0.5 * uPulse);
+}
+
+// high says on which side of the real axis the orbit left.
+float3 outside(float far, float high, float narrow, float glow, float rim) {
+    return lit(far, smoothstep(-0.06, 0.06, high), narrow, glow, rim);
+}
+
+half4 finish(float3 light, float cover) {
+    light += Dark;
+    return half4(half3(light / (1.0 + light * 0.35)) * cover, cover);
+}

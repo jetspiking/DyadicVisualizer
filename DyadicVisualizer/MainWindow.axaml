@@ -1,0 +1,181 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:visual="clr-namespace:Bitwave.Visual"
+        x:Class="Bitwave.MainWindow"
+        Title="Dyadic Visualizer"
+        Width="1280" Height="800"
+        MinWidth="1080" MinHeight="600"
+        WindowStartupLocation="CenterScreen"
+        Background="#0E0D0C"
+        FontFamily="Bahnschrift, Segoe UI"
+        DragDrop.AllowDrop="True">
+  <Window.Styles>
+    <Style Selector="Button">
+      <Setter Property="Height" Value="36" />
+      <Setter Property="Padding" Value="14,0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.play">
+      <Setter Property="Width" Value="44" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="#ECE8E1" />
+      <Setter Property="Foreground" Value="#191817" />
+    </Style>
+    <Style Selector="Button.play:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#FFFFFF" />
+      <Setter Property="Foreground" Value="#191817" />
+    </Style>
+    <Style Selector="Button.play:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#CFC9BF" />
+      <Setter Property="Foreground" Value="#191817" />
+    </Style>
+    <Style Selector="Button.step">
+      <Setter Property="Width" Value="36" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#A39C92" />
+    </Style>
+    <Style Selector="Border.switch">
+      <Setter Property="Background" Value="#26231F" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="2" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.switch Button">
+      <Setter Property="Height" Value="32" />
+      <Setter Property="Padding" Value="11,0" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#A39C92" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.switch Button.coming">
+      <Setter Property="Foreground" Value="#ECE8E1" />
+      <Setter Property="BorderBrush" Value="#8A8378" />
+    </Style>
+    <Style Selector="Border.switch Button.on">
+      <Setter Property="Background" Value="#ECE8E1" />
+      <Setter Property="Foreground" Value="#191817" />
+    </Style>
+    <Style Selector="Border.switch Button.on:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#FFFFFF" />
+      <Setter Property="Foreground" Value="#191817" />
+    </Style>
+    <Style Selector="ToggleSwitch">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Foreground" Value="#A39C92" />
+    </Style>
+    <Style Selector="TextBlock.value">
+      <Setter Property="Foreground" Value="#A39C92" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+  </Window.Styles>
+  <Grid x:Name="Root" RowDefinitions="*,Auto">
+    <visual:StageView x:Name="Stage" Grid.Row="0" />
+    <Border x:Name="Bar" Grid.Row="1" Background="#191817" Padding="20,10">
+      <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12">
+        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="4">
+          <Button x:Name="PreviousButton" Classes="step" AutomationProperties.Name="Previous song" ToolTip.Tip="Previous song (P)">
+            <PathIcon Width="12" Height="12" Data="M 0,0 H 2.5 V 14 H 0 Z M 14,0 V 14 L 3.5,7 Z" />
+          </Button>
+          <Button x:Name="PlayButton" Classes="play" AutomationProperties.Name="Play">
+            <PathIcon x:Name="PlayIcon" Width="14" Height="14" />
+          </Button>
+          <Button x:Name="NextButton" Classes="step" AutomationProperties.Name="Next song" ToolTip.Tip="Next song (N)">
+            <PathIcon Width="12" Height="12" Data="M 11.5,0 H 14 V 14 H 11.5 Z M 0,0 L 10.5,7 L 0,14 Z" />
+          </Button>
+        </StackPanel>
+        <TextBlock x:Name="ElapsedText" Grid.Column="1" Classes="value" Width="38" TextAlignment="Right" Text="0:00" />
+        <Slider x:Name="SeekSlider" Grid.Column="2" Minimum="0" Maximum="128" VerticalAlignment="Center" AutomationProperties.Name="Position" />
+        <TextBlock x:Name="TotalText" Grid.Column="3" Classes="value" Width="38" Text="2:08" />
+        <StackPanel x:Name="TonesPanel" Grid.Column="4" Orientation="Horizontal" Spacing="10" IsVisible="False"
+                    ToolTip.Tip="How many tones each slice of the song is rebuilt from">
+          <TextBlock x:Name="TonesText" Classes="value" Width="72" TextAlignment="Right" />
+          <Slider x:Name="TonesSlider" Width="120" Minimum="0" Maximum="11" TickFrequency="1" IsSnapToTickEnabled="True"
+                  SmallChange="1" LargeChange="1" VerticalAlignment="Center" AutomationProperties.Name="Tones" />
+        </StackPanel>
+        <StackPanel x:Name="PartsPanel" Grid.Column="4" Orientation="Horizontal" Spacing="12" Margin="0,0,8,0">
+          <Border Classes="switch">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <Button x:Name="BuildUpButton" Content="Build-up" ToolTip.Tip="A new opening (1)" />
+              <Button x:Name="MainButton" Content="Main" ToolTip.Tip="The riff and the tune of this song (2)" />
+              <Button x:Name="VariationButton" Content="Variation" ToolTip.Tip="Go to another place in the set (3)" />
+              <Button x:Name="EndingButton" Content="Ending" ToolTip.Tip="Finish this song (4)" />
+            </StackPanel>
+          </Border>
+          <ToggleSwitch x:Name="AutoSwitch" AutomationProperties.Name="Auto" IsChecked="True" OnContent="Auto" OffContent="Auto"
+                        ToolTip.Tip="On: the set decides what comes next. Off: stay in this part until you choose another. (A)" />
+        </StackPanel>
+        <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="10">
+          <PathIcon Width="16" Height="16" Foreground="#A39C92" VerticalAlignment="Center"
+                    Data="M 0,5 H 3.5 L 8,1 V 15 L 3.5,11 H 0 Z M 10,4.6 A 4.2,4.2 0 0 1 10,11.4 L 10.9,12.6 A 5.7,5.7 0 0 0 10.9,3.4 Z M 12,1.9 A 7.6,7.6 0 0 1 12,14.1 L 12.9,15.3 A 9.1,9.1 0 0 0 12.9,0.7 Z" />
+          <Slider x:Name="VolumeSlider" Width="80" Minimum="0" Maximum="1" Value="0.8" VerticalAlignment="Center" AutomationProperties.Name="Volume" />
+        </StackPanel>
+        <Button x:Name="SettingsButton" Grid.Column="6" Content="Settings">
+          <Button.Flyout>
+            <Flyout Placement="TopEdgeAlignedRight">
+              <StackPanel Width="272" Margin="6" Spacing="18" TextElement.FontFamily="Bahnschrift, Segoe UI">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="Base formula" FontSize="14" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBox x:Name="FormulaBox" Height="36" VerticalContentAlignment="Center" MaxLength="120" AutomationProperties.Name="Base formula" />
+                    <Button x:Name="FormulaExamples" Grid.Column="1" Classes="step" AutomationProperties.Name="Examples" ToolTip.Tip="Examples">
+                      <PathIcon Width="10" Height="6" Data="M 0,0 H 10 L 5,6 Z" />
+                    </Button>
+                  </Grid>
+                  <TextBlock Text="Variation formula" FontSize="14" Margin="0,4,0,0" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBox x:Name="InnerBox" Height="36" VerticalContentAlignment="Center" MaxLength="120" AutomationProperties.Name="Variation formula" />
+                    <Button x:Name="InnerExamples" Grid.Column="1" Classes="step" AutomationProperties.Name="Examples" ToolTip.Tip="Examples">
+                      <PathIcon Width="10" Height="6" Data="M 0,0 H 10 L 5,6 Z" />
+                    </Button>
+                  </Grid>
+                  <TextBlock x:Name="FormulaText" Classes="value" TextWrapping="Wrap" IsVisible="{Binding #FormulaText.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+                <StackPanel Spacing="2">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Song length" FontSize="14" />
+                    <TextBlock x:Name="LengthText" Grid.Column="1" Classes="value" Text="3:00" />
+                  </Grid>
+                  <Slider x:Name="LengthSlider" Minimum="1" Maximum="10" Value="3" TickFrequency="0.5" IsSnapToTickEnabled="True"
+                          SmallChange="0.5" LargeChange="1" AutomationProperties.Name="Song length" />
+                  <TextBlock Classes="value" TextWrapping="Wrap" Text="Starts with the next song." />
+                </StackPanel>
+                <StackPanel Spacing="8">
+                  <TextBlock Text="Number" FontSize="14" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBox x:Name="SeriesBox" Height="36" VerticalContentAlignment="Center" AutomationProperties.Name="Number">
+                      <TextBox.InnerRightContent>
+                        <Button x:Name="CopyButton" Classes="step" Width="30" Height="30" Margin="0,0,2,0" AutomationProperties.Name="Copy" ToolTip.Tip="Copy">
+                          <PathIcon x:Name="CopyIcon" Width="13" Height="13" />
+                        </Button>
+                      </TextBox.InnerRightContent>
+                    </TextBox>
+                    <Button x:Name="NewSeriesButton" Grid.Column="1" Content="New" />
+                  </Grid>
+                  <TextBlock x:Name="SeriesText" Classes="value" TextWrapping="Wrap" IsVisible="{Binding #SeriesText.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
+        <Button x:Name="MusicButton" Grid.Column="7" Content="Music">
+          <Button.Flyout>
+            <MenuFlyout Placement="TopEdgeAlignedRight">
+              <MenuItem x:Name="EndlessItem" Header="Endless" />
+              <Separator />
+              <MenuItem x:Name="OpenItem" Header="Open a song..." />
+            </MenuFlyout>
+          </Button.Flyout>
+        </Button>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

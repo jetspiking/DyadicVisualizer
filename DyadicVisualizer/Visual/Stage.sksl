@@ -1,0 +1,99 @@
+uniform float2 uSize;
+uniform float uLeft;
+uniform float uStep;
+uniform float uGap;
+uniform float uTop;
+uniform float uBase;
+uniform float uHorizon;
+uniform float uFlow;
+uniform float uPulse;
+uniform float2 uFade;
+uniform float uOn[16];
+uniform shader uRows;
+
+const float kAges = 300.0;
+
+float columnX(float i) {
+    return uLeft + (i + 0.5) * uStep + (i > 7.5 ? uGap : 0.0);
+}
+
+float3 light(float i, float age) {
+    float3 c = uRows.eval(float2(i + 0.5, age + uFlow + 0.5)).rgb;
+    return c * c * 4.0;
+}
+
+float hash(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+half4 main(float2 p) {
+    bool onFloor = p.y > uBase;
+    float below = max(p.y - uBase, 0.0);
+    float mirror = onFloor ? 2.0 * uBase - p.y : p.y;
+    float radius = uStep * 0.13;
+    float soft = 0.8 + below * 0.10;
+    float reflection = onFloor ? 0.42 * exp(-below / (uStep * 2.2)) : 1.0;
+
+    float wall = exp(-abs(p.y - uBase) / (uSize.y * 0.22));
+    float3 color = float3(0.0085, 0.0078, 0.0072) + float3(0.012, 0.011, 0.010) * wall;
+    color += float3(0.055, 0.018, 0.012) * uPulse * wall * exp(-abs(p.x - uSize.x * 0.5) / (uSize.x * 0.38));
+
+    for (int n = 0; n < 16; n++) {
+        float i = float(n);
+        float x = columnX(i);
+        float3 l = light(i, 0.0);
+        float strength = max(l.r, max(l.g, l.b));
+        float level = clamp(strength, 0.0, 1.0);
+        float dx = abs(p.x - x);
+
+        float glassY = max(max(uTop + radius - mirror, mirror - (uBase - radius)), 0.0);
+        float glass = length(float2(dx, glassY));
+        float rim = 1.0 - smoothstep(0.0, 1.1 + below * 0.05, abs(glass - radius));
+        float inside = 1.0 - smoothstep(radius - 1.0, radius, glass);
+        color += float3(0.075, 0.071, 0.066) * (rim * 0.75 + inside * 0.16) * mix(0.35, 1.0, uOn[n]) * reflection;
+
+        if (strength > 0.004) {
+            float litHeight = (uBase - uTop) * (0.22 + 0.78 * sqrt(level));
+            float litTop = uBase - litHeight + radius;
+            float dy = max(max(litTop - mirror, mirror - (uBase - radius)), 0.0);
+            float d = length(float2(dx, dy));
+            float core = 1.0 - smoothstep(radius - soft, radius + soft * 0.5, d);
+            float away = max(d - radius, 0.0);
+            float halo = 0.42 * exp(-away / (uStep * 0.16)) + 0.17 * exp(-away / (uStep * 0.55)) + 0.035 * exp(-away / (uStep * 1.9));
+            float heart = core * (1.0 - smoothstep(0.0, radius, dx));
+            color += l * (core * 1.25 + halo) * reflection;
+            color += float3(1.0, 0.96, 0.90) * heart * level * level * 0.62 * reflection;
+        }
+    }
+
+    if (onFloor) {
+        float near = (p.y - uHorizon) / (uBase - uHorizon);
+        float x0 = uSize.x * 0.5 + (p.x - uSize.x * 0.5) / near;
+        float age = (1.0 - 1.0 / near) * kAges;
+        float spread = kAges / (near * near * (uBase - uHorizon)) * 0.5;
+        float split = uLeft + uStep * 8.0 + uGap * 0.5;
+        float slot = floor((x0 - uLeft - (x0 > split ? uGap : 0.0)) / uStep);
+        float fade = exp(-age / 120.0) * smoothstep(0.0, 7.0, age + 2.0);
+
+        for (int n = -1; n <= 1; n++) {
+            float i = slot + float(n);
+            if (i > -0.5 && i < 15.5) {
+                float d = abs(x0 - columnX(i)) / uStep;
+                float strip = (1.0 - smoothstep(0.17, 0.25, d)) * 0.62 + exp(-d * d * 7.0) * 0.20;
+                float3 l = (light(i, max(age - spread, 0.0)) + light(i, age) + light(i, age + spread)) / 3.0;
+                color += l * strip * fade;
+            }
+        }
+    }
+
+    float2 centered = p / uSize - 0.5;
+    color *= 1.0 - 0.55 * dot(centered, centered);
+    color = 1.0 - exp(-color * 1.35);
+    color = pow(color, float3(0.80));
+    color += (hash(p) - 0.5) / 255.0 * 1.6;
+    // The matrix gets a calm ground of its own.
+    float cover = smoothstep(uFade.x, uFade.y, p.y);
+    return half4(half3(clamp(color, 0.0, 1.0) * cover), cover);
+}
